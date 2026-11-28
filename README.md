@@ -1,22 +1,22 @@
 
 ```text
-Connected to github.com.
+🔴 🟡 🟢   schBenedikt / github
 
-~ ❯ whoami
+🟢  ~ ❯ whoami
 
 schBenedikt
 Building for an open world.
 
 
-~ ❯ cat profile
+🔵  ~ ❯ cat profile
 
   Location     Germany
   Focus        Open Source & Federation
   Interests    Privacy, Decentralization, Self-Hosting
-  Status       Always building.
+  Status       🟢 Always building.
 
 
-~ ❯ github stats --last-365-days
+🟣  ~ ❯ github stats --last-365-days
 
   Contributions                         7,100
   Commits                               4,563
@@ -56,21 +56,14 @@ Building for an open world.
   Last sync: 2026-11-28 09:40 UTC
 
 
-~ ❯ cat achievements.log
+~ ❯ cat achievements.log  🟡
 
-  [2026] Nextcloud Community Award — Hidden Gem
-  [mb21] German Multimedia Award
+  🟡 [2026] Nextcloud Community Award — Hidden Gem
+  🟡 [mb21] German Multimedia Award
 
 
-~ ❯ cat philosophy.txt
+🔵  ~ ❯ cat philosophy.txt
 
   Open source is more than a development model.
   It's the freedom to build, share and collaborate.
-
-
-~ ❯ exit
-
-  0 errors. Infinite possibilities.
-
-~ ❯ █
 ```
