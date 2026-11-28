@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/profile.yml"
 
 permissions:
   contents: write
@@ -171,50 +175,60 @@ jobs:
           lines.extend([
               "",
               "",
-              "~ ❯ github activity --heatmap",
+              "~ ❯ github activity --heatmap --last-365-days",
+              "",
+              f"  {start:%Y-%m-%d} to {now:%Y-%m-%d} (UTC)",
               ""
           ])
 
-          recent_weeks = weeks[-12:]
+          # One column per Monday-based week, one character per day.
+          first = start.date()
+          last = now.date()
+          first_monday = first - timedelta(days=first.weekday())
+          week_count = (last - first_monday).days // 7 + 1
+          week_starts = [
+              first_monday + timedelta(weeks=i)
+              for i in range(week_count)
+          ]
+          counts = {
+              datetime.fromisoformat(d["date"]).date(): d["contributionCount"]
+              for d in days
+          }
 
-          levels = "·░▒▓█"
+          # Fixed intensity bands keep the annual view comparable over time.
+          def heat(count):
+              if count == 0:
+                  return "·"
+              if count < 10:
+                  return "░"
+              if count < 30:
+                  return "▒"
+              if count < 100:
+                  return "▓"
+              return "█"
 
-          max_count = max(
-              (d["contributionCount"] for d in days),
-              default=1
-          ) or 1
+          month_names = [
+              "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+          ]
+          labels = [" "] * week_count
+          for i, monday in enumerate(week_starts):
+              if monday.day <= 7 and i + 3 <= week_count:
+                  labels[i:i + 3] = month_names[monday.month - 1]
+          lines.append("       " + "".join(labels).rstrip())
 
-          for weekday in range(7):
+          for weekday, name in enumerate(names):
               row = []
-
-              for week in recent_weeks:
-                  matching = [
-                      d for d in week["contributionDays"]
-                      if datetime.fromisoformat(
-                          d["date"]
-                      ).weekday() == weekday
-                  ]
-
-                  if not matching:
-                      row.append(" ")
-                      continue
-
-                  count = matching[0]["contributionCount"]
-
-                  level = (
-                      min(4, max(1, round(count / max_count * 4)))
-                      if count else 0
+              for monday in week_starts:
+                  day = monday + timedelta(days=weekday)
+                  row.append(
+                      heat(counts[day]) if day in counts else " "
                   )
-
-                  row.append(levels[level])
-
-              lines.append(
-                  f"  {names[weekday]}  " + " ".join(row)
-              )
+              lines.append(f"  {name}  " + "".join(row).rstrip())
 
           lines.extend([
               "",
-              "  Less  · ░ ▒ ▓ █  More",
+              "  · 0   ░ 1-9   ▒ 10-29   ▓ 30-99   █ 100+",
               "",
               f"  Last sync: {now:%Y-%m-%d %H:%M} UTC"
           ])
