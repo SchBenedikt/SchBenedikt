@@ -1,0 +1,256 @@
+
+name: Update Terminal Profile
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate GitHub statistics
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROFILE_USER: schBenedikt
+        run: |
+          python3 <<'PY'
+          import os
+          import json
+          import subprocess
+
+          from pathlib import Path
+          from datetime import datetime, timedelta, timezone
+          from collections import defaultdict
+
+          username = os.environ["PROFILE_USER"]
+
+          now = datetime.now(timezone.utc)
+          start = (now - timedelta(days=364)).replace(
+              hour=0, minute=0, second=0, microsecond=0
+          )
+
+          query = """
+          query($login: String!, $from: DateTime!, $to: DateTime!) {
+            user(login: $login) {
+              contributionsCollection(from: $from, to: $to) {
+                totalCommitContributions
+                totalPullRequestContributions
+                totalPullRequestReviewContributions
+                totalIssueContributions
+                totalRepositoriesWithContributedCommits
+                contributionCalendar {
+                  totalContributions
+                  weeks {
+                    contributionDays {
+                      date
+                      contributionCount
+                    }
+                  }
+                }
+              }
+            }
+          }
+          """
+
+          result = subprocess.check_output([
+              "gh", "api", "graphql",
+              "-f", f"query={query}",
+              "-f", f"login={username}",
+              "-f", f"from={start.isoformat()}",
+              "-f", f"to={now.isoformat()}"
+          ], text=True)
+
+          data = json.loads(result)
+
+          if data.get("errors"):
+              raise RuntimeError(data["errors"])
+
+          stats = data["data"]["user"]["contributionsCollection"]
+          calendar = stats["contributionCalendar"]
+
+          weeks = calendar["weeks"]
+
+          days = sorted(
+              [
+                  day
+                  for week in weeks
+                  for day in week["contributionDays"]
+                  if start.date().isoformat()
+                  <= day["date"]
+                  <= now.date().isoformat()
+              ],
+              key=lambda day: day["date"]
+          )
+
+          active_days = sum(
+              d["contributionCount"] > 0 for d in days
+          )
+
+          activity_rate = (
+              active_days / len(days) * 100 if days else 0
+          )
+
+          longest_streak = 0
+          streak = 0
+
+          weekdays = defaultdict(int)
+
+          for day in days:
+              count = day["contributionCount"]
+              date = datetime.fromisoformat(day["date"])
+
+              weekdays[date.weekday()] += count
+
+              streak = streak + 1 if count else 0
+              longest_streak = max(longest_streak, streak)
+
+          best_day = max(
+              days,
+              key=lambda day: day["contributionCount"],
+              default=None
+          )
+
+          def number(value):
+              return f"{value:,}"
+
+          metrics = [
+              ("Contributions", number(calendar["totalContributions"])),
+              ("Commits", number(stats["totalCommitContributions"])),
+              ("Pull requests", number(stats["totalPullRequestContributions"])),
+              ("Code reviews", number(stats["totalPullRequestReviewContributions"])),
+              ("Issues opened", number(stats["totalIssueContributions"])),
+              ("Repos with commits", number(stats["totalRepositoriesWithContributedCommits"])),
+              ("Active days", f"{active_days} / {len(days)}"),
+              ("Longest streak", f"{longest_streak} days"),
+              ("Activity rate", f"{activity_rate:.1f}%"),
+              (
+                  "Most active date",
+                  f'{best_day["date"]} ({best_day["contributionCount"]})'
+                  if best_day and best_day["contributionCount"]
+                  else "n/a"
+              )
+          ]
+
+          lines = []
+
+          for label, value in metrics:
+              lines.append(f"  {label:<22} {value:>20}")
+
+          lines.extend([
+              "",
+              "",
+              "~ ❯ github activity --weekday",
+              ""
+          ])
+
+          names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+          peak = max(weekdays.values(), default=1) or 1
+
+          for i, name in enumerate(names):
+              value = weekdays[i]
+              length = round(value / peak * 24)
+
+              bar = "█" * length + "░" * (24 - length)
+
+              lines.append(
+                  f"  {name}  {bar}  {number(value):>8}"
+              )
+
+          lines.extend([
+              "",
+              "",
+              "~ ❯ github activity --heatmap",
+              ""
+          ])
+
+          recent_weeks = weeks[-12:]
+
+          levels = "·░▒▓█"
+
+          max_count = max(
+              (d["contributionCount"] for d in days),
+              default=1
+          ) or 1
+
+          for weekday in range(7):
+              row = []
+
+              for week in recent_weeks:
+                  matching = [
+                      d for d in week["contributionDays"]
+                      if datetime.fromisoformat(
+                          d["date"]
+                      ).weekday() == weekday
+                  ]
+
+                  if not matching:
+                      row.append(" ")
+                      continue
+
+                  count = matching[0]["contributionCount"]
+
+                  level = (
+                      min(4, max(1, round(count / max_count * 4)))
+                      if count else 0
+                  )
+
+                  row.append(levels[level])
+
+              lines.append(
+                  f"  {names[weekday]}  " + " ".join(row)
+              )
+
+          lines.extend([
+              "",
+              "  Less  · ░ ▒ ▓ █  More",
+              "",
+              f"  Last sync: {now:%Y-%m-%d %H:%M} UTC"
+          ])
+
+          readme = Path("README.md")
+          content = readme.read_text(encoding="utf-8")
+
+          start_marker = "~ ❯ github stats --last-365-days\n"
+          end_marker = "~ ❯ cat achievements.log"
+
+          begin = content.index(start_marker) + len(start_marker)
+          end = content.index(end_marker, begin)
+
+          content = (
+              content[:begin]
+              + "\n"
+              + "\n".join(lines)
+              + "\n\n\n"
+              + content[end:]
+          )
+
+          readme.write_text(content, encoding="utf-8")
+
+          print("Profile updated successfully.")
+          PY
+
+      - name: Commit updated profile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add README.md
+
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: update terminal statistics"
+            git push
+          fi
