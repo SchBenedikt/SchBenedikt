@@ -1,12 +1,41 @@
-<p align="left"> <img src="https://komarev.com/ghpvc/?username=schBenedikt&label=Profile%20views&color=0e75b6&style=flat" alt="laansdole" /> </p>
 
-# 👋 Hi, I’m @SchBenedikt
+```text
+Connected to github.com.
 
-<!---
-SchBenedikt/SchBenedikt is a ✨ special ✨ repository because its `README.md` (this file) appears on your GitHub profile.
-You can click the Preview link to take a look at your changes.
---->
-<p>&nbsp;<img align="center" src="https://readmestats.999857.xyz/api?username=schBenedikt&show_icons=true&locale=de" alt="schBenedikt" /></p>
+~ ❯ whoami
+
+schBenedikt
+Building for an open world.
 
 
-[![GitHub Streak](https://streak-stats.demolab.com?user=schBenedikt&mode=weekly)](https://git.io/streak-stats)
+~ ❯ cat profile
+
+  Location     Germany
+  Focus        Open Source & Federation
+  Interests    Privacy, Decentralization, Self-Hosting
+  Status       Always building.
+
+
+~ ❯ github stats --last-365-days
+
+  Fetching GitHub statistics...
+
+
+~ ❯ cat achievements.log
+
+  [2026] Nextcloud Community Award — Hidden Gem
+  [mb21] German Multimedia Award
+
+
+~ ❯ cat philosophy.txt
+
+  Open source is more than a development model.
+  It's the freedom to build, share and collaborate.
+
+
+~ ❯ exit
+
+  0 errors. Infinite possibilities.
+
+~ ❯ █
+```
