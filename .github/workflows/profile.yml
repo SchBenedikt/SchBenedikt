@@ -225,6 +225,19 @@ jobs:
           start_marker = "~ ❯ github stats --last-365-days\n"
           end_marker = "~ ❯ cat achievements.log"
 
+          # Keep the terminal output highlighted after every refresh.
+          if "```diff\n" in content:
+              start_marker = "@@ ~ ❯ github stats --last-365-days @@\n"
+              end_marker = "@@ ~ ❯ cat achievements.log @@"
+              weekday_prefixes = tuple("  " + name + "  " for name in names)
+              lines = [
+                  "@@ " + line + " @@" if line.startswith("~ ❯ ")
+                  else "+ " + line[2:] if line.startswith(weekday_prefixes)
+                  or line.startswith("  Contributions ")
+                  else line
+                  for line in lines
+              ]
+
           begin = content.index(start_marker) + len(start_marker)
           end = content.index(end_marker, begin)
 
